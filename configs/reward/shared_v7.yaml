@@ -1,0 +1,37 @@
+# Shared reward v7 (D-033) = shared_v6 + three changes, for all algorithms:
+#  1. closeness_near 0.5: the inner scale of c(e) is half the tolerance, so the last centimetres /
+#     tenths of a degree inside the tolerance are worth more (v6: the score was flat there).
+#  2. closeness_energy_eff 0.2: closeness is also multiplied by exp(-0.2 E/E_ZV), a mild pull
+#     toward low energy below the 1.2 x E_ZV budget (v6 had no energy pressure under the budget).
+#  3. progress weight 1: potential-based shaping gamma*Phi(x') - Phi(x), Phi = -|x_T - x| / D
+#     (dense signal; sums to about +1 from start to target; needs train gamma = reward gamma).
+# Everything else as v6: failure -1, closeness weight 10, gamma 0.998.
+form: terminal_hinge
+residual_metric: max
+residual_floor_deg: 0.01
+sway_scale_deg: 5.0
+pos_floor_m: 0.005
+closeness_far_pos: 50.0
+closeness_far_vel: 10.0
+closeness_far_res: 10.0
+closeness_energy_k: 1.0
+closeness_near: 0.5
+closeness_energy_eff: 0.2
+weights:
+  closeness: 10.0
+  fail: 1.0
+  pos: 0.0
+  pos_log: 0.0
+  vel: 0.0
+  residual: 0.0
+  residual_log: 0.0
+  success: 0.0
+  energy_linear: 0.0
+  step_energy: 0.0
+  action_rate: 0.0
+  sway: 0.0
+  saturation: 0.0
+  progress: 1.0
+clip: {}
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 0.0}   # energy is inside closeness
+gamma: 0.998

@@ -1,0 +1,48 @@
+algo: sac
+policy: MlpPolicy
+env_config: configs/env/crane_nominal.yaml
+reward_config: configs/reward/shared_v6.yaml
+env_overrides: []
+n_envs: 1
+vec: dummy
+total_timesteps: 1000000
+seed: 5
+device: cpu
+sac:
+  learning_rate: 0.0003
+  buffer_size: 1000000
+  learning_starts: 10000
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.998
+  train_freq: 1
+  gradient_steps: 1
+  ent_coef: auto
+  target_entropy: auto
+  use_sde: false
+policy_kwargs:
+  net_arch:
+    pi:
+    - 256
+    - 256
+    qf:
+    - 256
+    - 256
+  activation_fn: relu
+eval:
+  every_steps: 25000
+  n_episodes: 5
+  eval_seed_base: 10000
+  select: primary
+checkpoint_every_steps: 500000
+log:
+- csv
+- tensorboard
+phase2_eval: true
+target_entropy_anneal:
+  start: 0.6
+  end: 0.9
+  final: -3.0
+shaping_swing:
+  eta: 1.0
+  a_ref_deg: 5.0

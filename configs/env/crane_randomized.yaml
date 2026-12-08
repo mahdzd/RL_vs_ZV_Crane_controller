@@ -1,0 +1,12 @@
+# Same as nominal, with domain randomization enabled (spec Section 5.8).
+base: crane_nominal.yaml
+randomization:
+  enabled: true
+  l:          {dist: uniform, low: 4.8, high: 7.2}   # +-20% of 6.0 m
+  mp:         {dist: uniform, low: 30.0, high: 50.0}
+  b_visc:     {dist: uniform, low: 3.0, high: 7.0}
+  f_coulomb:  {dist: uniform, low: 3.0, high: 7.0}
+  sensor_noise_std: {x: 0.001, xdot: 0.005, theta: 0.0017, thetadot: 0.005}  # SI
+  delay_steps: {low: 0, high: 0}                     # integer range, inclusive
+  held_out:
+    l: [[5.7, 6.3]]      # bands excluded from training sampling (rejection sampling)

@@ -1,0 +1,37 @@
+# Reward v10.1 (D-042, Phase 2 plan), form "v10_1" (src/crane_rl/envs/rewards.py: RewardV10).
+# Terminal only (end of move + 10 s braked hold), no per-step reward:
+#   r_T = 5 [D-034 primary success, E <= 1.2 E_ZV]
+#         - ln(1 + |e_x|/0.02 m) - ln(1 + |v_b|/0.05 m/s) - ln(1 + theta_res/0.5 deg)
+#         - 3 max(0, E / (1.1 E_ZV) - 1)            (1.1 E_ZV is a training reference, not success)
+# Failure (rail / swing > 30 deg / NaN): R_fail = -58 (below the worst possible arrival, -52.3;
+# results/phase2/phase0_rfail.md). No energy cap needed (R_fail >= -60).
+# Optional position shaping is a separate env wrapper (train config key shaping_x).
+form: v10_1
+residual_metric: max
+residual_floor_deg: 0.01
+sway_scale_deg: 5.0
+pos_floor_m: 0.005
+v10:
+  success_bonus: 5.0
+  lam_E: 3.0
+  E_ref_factor: 1.1
+  cap: null
+  r_fail: -58.0
+weights:            # registry terms are not used by form v10_1; listed for strictness
+  closeness: 0.0
+  fail: 1.0
+  pos: 0.0
+  pos_log: 0.0
+  vel: 0.0
+  residual: 0.0
+  residual_log: 0.0
+  success: 0.0
+  energy_linear: 0.0
+  step_energy: 0.0
+  action_rate: 0.0
+  sway: 0.0
+  saturation: 0.0
+  progress: 0.0
+clip: {}
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 0.0}
+gamma: 0.998

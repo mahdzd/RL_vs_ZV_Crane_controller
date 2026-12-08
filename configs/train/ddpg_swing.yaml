@@ -1,0 +1,27 @@
+# D-051 arm D1: DDPG baseline (v6) + potential-based swing shaping (T3's eta 1, A_ref 5 deg), 500k. Based on the DDPG baseline (untuned defaults).
+algo: ddpg
+policy: MlpPolicy
+env_config: configs/env/crane_nominal.yaml
+reward_config: configs/reward/shared_v6.yaml   # D-032 (bounded closeness reward, shared by all algorithms)
+env_overrides: []
+n_envs: 1
+vec: dummy
+total_timesteps: 500_000
+seed: 0
+device: cpu
+ddpg:
+  learning_rate: 1.0e-3
+  buffer_size: 1_000_000
+  learning_starts: 10_000
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.998
+  train_freq: 1
+  gradient_steps: 1
+action_noise: {type: normal, sigma: 0.1}    # SB3 DDPG: single critic, no delay, no target smoothing
+policy_kwargs: {net_arch: {pi: [256, 256], qf: [256, 256]}, activation_fn: relu}
+eval: {every_steps: 25_000, n_episodes: 5, eval_seed_base: 10_000, select: primary}
+checkpoint_every_steps: 100_000
+log: [csv, tensorboard]
+phase2_eval: true
+shaping_swing: {eta: 1.0, a_ref_deg: 5.0}

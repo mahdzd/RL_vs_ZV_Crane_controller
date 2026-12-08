@@ -1,0 +1,99 @@
+seed: 0
+plant:
+  mc: 20.0
+  mp: 40.0
+  l: 6.0
+  zeta: 0.005
+  g: 9.81
+  b_visc: 5.0
+  f_coulomb: 5.0
+  coulomb_eps: 0.01
+motor:
+  R: 0.5
+  Kt: 0.05
+  Ke: 0.05
+  N: 10.0
+  r: 0.05
+  J_m: 0.0001
+  V_max: 24.0
+  i_max: 12.0
+  eta_regen: 0.6
+sim:
+  dt_phys: 0.005
+  dt_ctrl: 0.05
+task:
+  x0: 0.0
+  x_target: 4.0
+  base_profile:
+    type: trapezoidal
+    v_max: 1.0
+    a_max: 0.5
+    T: null
+  duration_match: zv
+  T_fixed: null
+  T_hold: 10.0
+  tol_pos: 0.02
+  tol_vel: 0.05
+  tol_residual_deg: 0.5
+obs:
+  mode: full
+  oracle: false
+  include_energy: true
+  include_prev_action: true
+  scales:
+    x: 4.0
+    xdot: 1.0
+    theta: 0.1
+    thetadot: 0.15
+action:
+  rate_limit: null
+  lowpass_tau: null
+  delay_steps: 0
+reward:
+  form: terminal_hinge
+  residual_metric: max
+  residual_floor_deg: 0.01
+  sway_scale_deg: 5.0
+  weights:
+    step_energy: 0.5
+    action_rate: 0.01
+    sway: 0.001
+    saturation: 0.01
+    progress: 0.0
+    pos: 3.0
+    vel: 1.0
+    residual: 3.0
+    residual_log: 0.5
+    energy_linear: 0.0
+    success: 10.0
+    fail: 800.0
+  clip:
+    pos: 200.0
+    vel: 20.0
+    residual: 20.0
+    residual_log: 5.0
+    energy_budget: 10.0
+  energy_budget:
+    mode: relative_to_zv
+    factor: 1.2
+    lambda: 1.0
+  gamma: 0.998
+failure:
+  theta_max_deg: 30.0
+  rail_min: -1.0
+  rail_max: 5.0
+randomization:
+  enabled: false
+  l: null
+  mp: null
+  b_visc: null
+  f_coulomb: null
+  sensor_noise_std:
+    x: 0.0
+    xdot: 0.0
+    theta: 0.0
+    thetadot: 0.0
+  delay_steps:
+    low: 0
+    high: 0
+  held_out: {}

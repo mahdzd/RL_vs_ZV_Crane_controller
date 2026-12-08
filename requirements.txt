@@ -1,0 +1,12 @@
+numpy>=1.26
+scipy>=1.11
+gymnasium>=1.0
+matplotlib>=3.8
+pyyaml>=6.0
+pillow>=10.0
+pandas>=2.1
+# training / loading saved agents
+stable-baselines3>=2.4
+sb3-contrib>=2.4
+torch>=2.2
+tensorboard

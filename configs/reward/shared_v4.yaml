@@ -1,0 +1,17 @@
+# Shared reward v4 = shared_v3 + expensive energy + log position term (D-029).
+# Why: with v3 PPO kept exploration noise sigma ~0.11 because the noise moved the trolley the
+# last 0.3-0.45 m (worth ~50-70 reward) while costing ~3 (energy penalty capped); without noise
+# the policy stopped short. gSDE even went bang-bang (12x E_ZV) for a ~-16 penalty.
+# Changes: energy hinge lambda 1 -> 10 (max -100), step_energy 0.5 -> 2, new pos_log term
+# -log10(1 + |e| / 5 mm) with weight 2 (clip 5), fail 800 -> 1000.
+# Worst arrival penalty: terminal 3*200 + 2*5 + 1*20 + 3*20 + 0.5*5 + 10*10 = 792.5
+#   (max_terminal_penalty, tested) + per step ~2*41 + 0.01*4*170 ~ 89  ->  ~882 < fail 1000.
+# Changing this file requires retraining every algorithm.
+base: shared_v3.yaml
+pos_floor_m: 0.005            # [m] only used by pos_log
+weights:
+  pos_log: 2.0
+  step_energy: 2.0
+  fail: 1000.0
+clip: {pos_log: 5.0}
+energy_budget: {lambda: 10.0}

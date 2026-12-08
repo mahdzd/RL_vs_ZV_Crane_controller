@@ -1,0 +1,26 @@
+# The env spec's default reward (Section 5.6), used by the regression test.
+# Terms added later (residual_log, energy_linear, sway, saturation) are listed with weight 0.
+form: terminal_hinge
+residual_metric: max
+residual_floor_deg: 0.01
+sway_scale_deg: 5.0
+weights:
+  # terminal
+  pos: 1.0
+  pos_log: 0.0
+  vel: 1.0
+  residual: 1.0
+  residual_log: 0.0
+  success: 1.0
+  closeness: 0.0
+  fail: 10.0
+  energy_linear: 0.0
+  # per step
+  step_energy: 0.0
+  action_rate: 0.0
+  sway: 0.0
+  saturation: 0.0
+  progress: 0.0
+clip: {}
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 10.0}
+gamma: 0.99

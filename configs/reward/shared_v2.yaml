@@ -1,0 +1,35 @@
+# Shared reward v2, used by ALL algorithms (PPO, SAC, TD3, DDPG). UNTUNED starting point.
+# Changes vs shared_v1 (D-026): v1 let agents hit the rail on purpose just before the end,
+# because the failure penalty (10) was far below the worst arrival penalty. v2 bounds every
+# terminal penalty and keeps the failure penalty above their sum (tested).
+# 2026-11-28 edit (D-027): residual weighted 3x position, success bonus 10, energy hinge
+# lambda 1, small per-step terms. Weights stay O(1): terms are already normalized by their
+# tolerances, only the ratios matter. Worst arrival penalty:
+#   terminal 1*200 + 1*20 + 3*20 + 0.5*5 + 1*10 = 292.5 (max_terminal_penalty, tested)
+#   per step over a full episode: step_energy 0.5 * ~41 + action_rate 0.01 * 4 * 170
+#   + sway/saturation < 0.1 -> about 27.5;  total about 320 < fail 500.
+# Changing this file requires retraining every algorithm.
+form: terminal_hinge
+residual_metric: max          # max | rms | amp_lin
+residual_floor_deg: 0.01      # [deg] only used by residual_log
+sway_scale_deg: 5.0           # [deg] only used by sway
+weights:
+  # terminal
+  pos: 1.0
+  pos_log: 0.0
+  vel: 1.0
+  residual: 3.0               # swing after the move matters 3x more than position error
+  residual_log: 0.5
+  success: 10.0
+  closeness: 0.0
+  fail: 500.0                 # > worst arrival penalty (~320): failing is never cheaper
+  energy_linear: 0.0
+  # per step
+  step_energy: 0.5
+  action_rate: 0.01
+  sway: 0.001
+  saturation: 0.01
+  progress: 0.0
+clip: {pos: 200.0, vel: 20.0, residual: 20.0, residual_log: 5.0, energy_budget: 10.0}
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 1.0}
+gamma: 0.998

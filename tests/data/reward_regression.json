@@ -1,0 +1,11 @@
+{
+  "config": "configs/env/crane_nominal.yaml",
+  "seed": 0,
+  "note": "episode returns with the env-spec default reward, recorded before the Phase B reward refactor (commit f481b39)",
+  "returns": {
+    "zero": -200.0,
+    "unshaped": -21.079328276182512,
+    "zv": 0.5701119851299672,
+    "zvd": 0.7331416579391579
+  }
+}

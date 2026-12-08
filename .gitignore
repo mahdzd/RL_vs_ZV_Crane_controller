@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Run outputs (per-run, regenerable)
+runs/*
+!runs/.gitkeep
+tb/
+*.log
+
+# Model checkpoints outside checkpoints/
+*.zip
+!checkpoints/**/*.zip
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Personal literature folder (copyrighted papers, private notes)
+Input shaping Papers/
+
+# LaTeX build files (report/)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# Heavy exploratory animations (2 MB each); regenerate with scripts/animate.py.
+# Kept: the baseline demo and the best-policy demo (evidence of agent behaviour).
+figures/**/*.gif
+!figures/compare.gif
+!figures/ppo/ppo_v3_2m_vs_zv.gif
+
+# Demo GIFs from scripts/run_agent_demo.py
+outputs/
+
+# Submission package (never committed)
+Submission/
+*.zip

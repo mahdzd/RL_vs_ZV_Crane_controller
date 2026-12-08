@@ -1,0 +1,157 @@
+# Reward v2 everywhere (D-026); names end in _r2 so v1 and v2 seeds never share a group.
+# Run matrix (PPO spec Section 7.2 + off-policy spec Section 5.2). Launch with
+#   python scripts/run_matrix.py --ids E1 E2 --parallel 2
+# Every launched run is listed in runs/matrix_<ts>.json with its final status.
+experiments:
+  E1: {priority: must, name: ppo_full_b12_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  E2: {priority: must, name: ppo_full_b10_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2_tight.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  E3: {priority: should, name: ppo_openloop_b12_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [obs.mode=open_loop],
+       seeds: [0, 1, 2, 3, 4]}
+  E4: {priority: could, name: ppo_trolley_b12_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [obs.mode=trolley_only],
+       seeds: [0, 1, 2]}
+  E5: {priority: could, name: ppo_full_zvd_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml,
+       set: [env_config=configs/env/crane_zvd_matched.yaml], seeds: [0, 1, 2]}
+  E6: {priority: could, name: ppo_full_sway_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2_sway.yaml, set: [], seeds: [0, 1, 2]}
+  A1: {priority: could, name: ppo_full_oracle_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [obs.oracle=true], seeds: [0, 1, 2]}
+  O1: {priority: should, name: sac_full_b12_r2, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  O2: {priority: should, name: td3_full_b12_r2, config: configs/train/td3_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  O3: {priority: could, name: ddpg_full_b12_r2, config: configs/train/ddpg_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [], seeds: [0, 1, 2]}
+  O4: {priority: could, name: sac_openloop_b12_r2, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml, set: [obs.mode=open_loop], seeds: [0, 1, 2]}
+  O5: {priority: could, name: sac_full_b10_r2, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v2_tight.yaml, set: [], seeds: [0, 1, 2]}
+  C1: {priority: could, name: ppo256_full_b12_r2, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v2.yaml,
+       set: ["policy_kwargs.net_arch={pi: [256, 256], vf: [256, 256]}"], seeds: [0, 1, 2]}
+  R6: {priority: must, name: ppo_full_v6, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2]}
+  # Off-policy agents on the bounded reward shared_v6 (D-032); R6 is the PPO reference row.
+  V1: {priority: should, name: sac_full_v6, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  V2: {priority: should, name: td3_full_v6, config: configs/train/td3_baseline.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  V3: {priority: could, name: ddpg_full_v6, config: configs/train/ddpg_baseline.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2]}
+  # Shaping test: SAC sees only elapsed time (open loop, no state feedback), shared_v6.
+  V4: {priority: should, name: sac_openloop_v6, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [obs.mode=open_loop], seeds: [0, 1, 2]}
+  # shared_v7 (D-033): sharper near-target closeness, energy pull below budget, progress term.
+  W1: {priority: should, name: ppo_full_v7, config: configs/train/ppo_baseline.yaml,
+       reward_config: configs/reward/shared_v7.yaml, set: [], seeds: [0, 1, 2]}
+  W2: {priority: should, name: sac_full_v7, config: configs/train/sac_baseline.yaml,
+       reward_config: configs/reward/shared_v7.yaml, set: [], seeds: [0, 1, 2]}
+  W3: {priority: could, name: td3_full_v7, config: configs/train/td3_baseline.yaml,
+       reward_config: configs/reward/shared_v7.yaml, set: [], seeds: [0, 1, 2]}
+  W4: {priority: could, name: ddpg_full_v7, config: configs/train/ddpg_baseline.yaml,
+       reward_config: configs/reward/shared_v7.yaml, set: [], seeds: [0, 1, 2]}
+  # Phase 3 (v8, D-036/D-037). Tiers in launch order; nothing launched without Mahdi's OK.
+  X1: {priority: must, name: sac_v8, config: configs/train/sac_v8.yaml,
+       reward_config: configs/reward/v8.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  X2: {priority: must, name: ppo_v8, config: configs/train/ppo_v8.yaml,
+       reward_config: configs/reward/v8.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  X3: {priority: should, name: sac_v8_openloop, config: configs/train/sac_v8.yaml,
+       reward_config: configs/reward/v8.yaml, set: [obs.mode=open_loop], seeds: [0, 1, 2]}
+  X4: {priority: should, name: td3_v8_pink, config: configs/train/td3_v8_pink.yaml,
+       reward_config: configs/reward/v8.yaml, set: [], seeds: [0, 1, 2]}
+  X5a: {priority: could, name: sac_v8_b09, config: configs/train/sac_v8.yaml,
+        reward_config: configs/reward/v8.yaml, set: [reward.energy_budget.factor=0.9],
+        seeds: [0, 1, 2]}
+  X5b: {priority: could, name: sac_v8_b10, config: configs/train/sac_v8.yaml,
+        reward_config: configs/reward/v8.yaml, set: [reward.energy_budget.factor=1.0],
+        seeds: [0, 1, 2]}
+  X6: {priority: must, name: ppo_v8_1, config: configs/train/ppo_v8_1.yaml,
+       reward_config: configs/reward/v8_1.yaml, set: [], seeds: [0, 1, 2]}
+  Y1: {priority: must, name: ppo_v9, config: configs/train/ppo_v9.yaml,
+       reward_config: configs/reward/v9.yaml, set: [], seeds: [0, 1, 2]}
+  Y2: {priority: must, name: ppo_v9_sq, config: configs/train/ppo_v9_sq.yaml,
+       reward_config: configs/reward/v9.yaml, set: [], seeds: [0, 1, 2]}
+  Y3: {priority: must, name: ppo_v9_v6exp, config: configs/train/ppo_v9_v6exp.yaml,
+       reward_config: configs/reward/v9.yaml, set: [], seeds: [0, 1, 2]}
+  Y4: {priority: must, name: sac_v9, config: configs/train/sac_v9.yaml,
+       reward_config: configs/reward/v9.yaml, set: [], seeds: [0, 1, 2]}
+  # Phase 2 plan (D-042): pre-registered 5-arm matrix, PPO (v6 setup), 2M steps, seeds 0-4.
+  P2-Z4: {priority: must, name: ppo, config: configs/train/ppo_p2.yaml,
+          reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-Z3: {priority: must, name: ppo, config: configs/train/ppo_p2_shaped.yaml,
+          reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-Z1: {priority: must, name: ppo, config: configs/train/ppo_p2.yaml,
+          reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-Z2: {priority: must, name: ppo, config: configs/train/ppo_p2_shaped.yaml,
+          reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-N: {priority: must, name: ppo, config: configs/train/ppo_p2_anneal.yaml,
+         reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  # Phase 2 plan SAC block (D-042 addendum): SAC v6 setup, 1M steps, seeds 0-4, never mixed with PPO.
+  P2-S4: {priority: must, name: sac, config: configs/train/sac_p2.yaml,
+          reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-S3: {priority: must, name: sac, config: configs/train/sac_p2_shaped.yaml,
+          reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-S1: {priority: must, name: sac, config: configs/train/sac_p2.yaml,
+          reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  P2-SN: {priority: must, name: sac, config: configs/train/sac_p2_sn.yaml,
+          reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  # D-044 (Dec 4): ZV-inspired tests. SAC arms = SN setup (sac_p2_sn: v6 SAC + target-entropy anneal), 1M.
+  T1: {priority: must, name: sac_sn_trolley, config: configs/train/sac_p2_sn.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [obs.mode=trolley_only], seeds: [0, 1, 2]}
+  T2: {priority: must, name: sac_sn_trolley_rl, config: configs/train/sac_p2_sn.yaml,
+       reward_config: configs/reward/shared_v6.yaml,
+       set: [obs.mode=trolley_only, randomization.enabled=true,
+             "randomization.l={dist: uniform, low: 4.8, high: 7.2}"], seeds: [0, 1, 2]}
+  T2o: {priority: must, name: sac_sn_trolley_rl_oracle, config: configs/train/sac_p2_sn.yaml,
+        reward_config: configs/reward/shared_v6.yaml,
+        set: [obs.mode=trolley_only, obs.oracle=true, randomization.enabled=true,
+              "randomization.l={dist: uniform, low: 4.8, high: 7.2}"], seeds: [0, 1, 2]}
+  T3: {priority: must, name: sac_sn_swingshaping, config: configs/train/sac_p2_sn_swing.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2]}
+  T4: {priority: must, name: sac_sn_transit, config: configs/train/sac_p2_sn.yaml,
+       reward_config: configs/reward/shared_v6_transit.yaml, set: [], seeds: [0, 1, 2]}
+  T5: {priority: must, name: sac_sn_trolley_smooth, config: configs/train/sac_p2_sn.yaml,
+       reward_config: configs/reward/shared_v6_smooth.yaml, set: [obs.mode=trolley_only],
+       seeds: [0, 1, 2]}
+  P1: {priority: must, name: ppo_z2_trolley, config: configs/train/ppo_p2_shaped.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [obs.mode=trolley_only], seeds: [0, 1, 2]}
+  PV11: {priority: must, name: ppo_v11_shaped, config: configs/train/ppo_p2_shaped.yaml,
+         reward_config: configs/reward/shared_v11.yaml, set: [], seeds: [0]}
+  # D-045..D-048 (Dec 5, final-review plan). T3 seeds 3-9 via --seeds.
+  T6: {priority: must, name: sac_sn_swingshaping_openloop, config: configs/train/sac_p2_sn_swing.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [obs.mode=open_loop], seeds: [0, 1, 2, 3, 4]}
+  P6: {priority: must, name: ppo_z2_swing_openloop_lam1, config: configs/train/ppo_p2_shaped_swing_ol.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [obs.mode=open_loop],
+       seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  P6c: {priority: must, name: ppo_z2_openloop_lam1, config: configs/train/ppo_p2_shaped_ol.yaml,
+        reward_config: configs/reward/shared_v10_1.yaml, set: [obs.mode=open_loop],
+        seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  P7: {priority: must, name: ppo_z2_swing, config: configs/train/ppo_p2_shaped_swing.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  # D-051 (Dec 5): DDPG + swing shaping (Mahdi asked for another DDPG try)
+  D1: {priority: must, name: ddpg_swing, config: configs/train/ddpg_swing.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2]}
+  # D-053 (Dec 6): final block, PPO queue interleaved R1 / P7L
+  R1: {priority: must, name: ppo_r1_residual_openloop, config: configs/train/ppo_r1_residual_ol.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [obs.mode=open_loop],
+       seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  P7L: {priority: must, name: ppo_z2_swing_lam099, config: configs/train/ppo_p7l.yaml,
+        reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  # D-053 extras (only if R1 and P7L reach 10 seeds before T+8h)
+  Z2L: {priority: should, name: ppo_z2_lam099, config: configs/train/ppo_z2l.yaml,
+        reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  R2: {priority: should, name: ppo_r2_residual_swing_openloop, config: configs/train/ppo_r2_residual_swing_ol.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [obs.mode=open_loop], seeds: [0, 1, 2, 3, 4]}
+  # D-055 (Dec 7 night): slide-16 follow-ups
+  A1: {priority: must, name: sac_asym_swing, config: configs/train/sac_asym_swing.yaml,
+       reward_config: configs/reward/shared_v6.yaml, set: [], seeds: [0, 1, 2, 3, 4]}
+  A2: {priority: must, name: ppo_asym_z2, config: configs/train/ppo_asym.yaml,
+       reward_config: configs/reward/shared_v10_1.yaml, set: [], seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  ROC: {priority: must, name: ppo_residual_oc_randl, config: configs/train/ppo_roc.yaml,
+        reward_config: configs/reward/shared_v10_1.yaml,
+        set: [randomization.enabled=true, "randomization.l={dist: uniform, low: 4.8, high: 7.2}"],
+        seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}

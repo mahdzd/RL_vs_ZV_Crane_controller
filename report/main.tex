@@ -1,0 +1,406 @@
+% COE550 course project report: IEEE conference template (IEEEtran, conference mode).
+% Build:  cd report && latexmk -pdf main.tex      (or: pdflatex main; bibtex main; pdflatex x2)
+% Figures: scripts/report_figures_v2.py -> figures/report/ (baselines and ZV-comparable agents only).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+% siunitx is avoided: the local MiKTeX l3kernel is too old for it. Minimal replacement:
+\newcommand{\SI}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\graphicspath{{../figures/}}
+\newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
+
+\begin{document}
+
+\title{Learning Low-Energy, Residual-Free Crane Motions: Deep Reinforcement Learning versus
+Zero-Vibration Input Shaping}
+
+\author{\IEEEauthorblockN{Mahdi T. Zein Al Dine}
+\IEEEauthorblockA{\textit{Mechatronics Engineering}\\
+\textit{Lebanese American University}\\
+mahdi.zeinaldin@lau.edu}}
+
+\maketitle
+
+\begin{abstract}
+Zero-vibration (ZV) input shaping moves a crane payload from rest to rest without residual swing,
+but ignores energy and actuator limits. We ask whether a deep reinforcement learning (RL) agent,
+given a task reward and an energy budget of $1.2E_\text{ZV}$, learns a motion comparable to ZV
+when both run through the same nonlinear trolley--pendulum, DC-motor drive, \SI{8.5}{s} move time
+and energy meter. PPO, SAC, TD3 and DDPG (Stable-Baselines3) were trained with one shared reward;
+296 runs are reported. The best SAC agents leave $0.035$--$0.062^\circ$ of residual swing (ZV:
+$0.071^\circ$) at $0.94$--$1.01E_\text{ZV}$, with 60--70\% of seeds succeeding in the best setups.
+An impulse analysis shows that they do not reproduce ZV: they open with one ZV-like impulse and
+cancel the rest of the swing by feedback, which makes them more robust than ZV to cable-length
+errors. A PPO residual policy on a minimum-energy command reaches ZV-level swing at
+$0.76$--$0.79E_\text{ZV}$ with a three-impulse structure. Agents that cannot observe the swing never
+learned to shape.
+\end{abstract}
+
+\begin{IEEEkeywords}
+reinforcement learning, input shaping, overhead crane, vibration suppression, energy efficiency
+\end{IEEEkeywords}
+
+% ============================================================================================
+\section{Introduction}
+A payload still swinging when an overhead crane stops must settle before it can be placed, and
+the swing is a hazard. ZV input shaping~\cite{singer1990preshaping} cancels the residual
+oscillation of the linear model by convolving the command with two impulses half a damped period
+apart. It needs the natural frequency, lengthens the move by half a period, and ignores the
+drive's energy and limits. RL can handle nonlinear dynamics, actuator limits and a secondary
+energy objective, but RL crane controllers have so far been compared with feedback controllers or
+on transport time~\cite{zhong2024gantry,zhang2023crane,qiu2026hybrid}, not with a shaper on the
+shaper's own terms.
+
+\textbf{Research questions.} (RQ1) At a fixed cable length, the ZV move time and an energy
+budget of $1.2E_\text{ZV}$, does a deep RL agent learn a motion with ZV-comparable residual swing
+and energy? (RQ2) Does it do so by shaping the command (impulses at ZV/ZVD timing) or by feedback,
+and does shaping emerge when the swing is not observed? (RQ3) How do PPO, SAC, TD3 and DDPG
+compare under one protocol? (RQ4) Can RL move toward the minimum-energy front?
+
+\textbf{Contributions.} (i) A Gymnasium crane environment with a DC-motor drive, terminal energy
+metering and a braked hold phase, through which the shaping baselines also run; (ii) a bounded
+terminal reward that removes a crash exploit by construction, shared by all algorithms; (iii) a
+multi-seed, partly pre-registered comparison with every seed reported; (iv) an impulse analysis
+that recovers ZV and ZVD from the baselines and tests whether the agents shape.
+
+% ============================================================================================
+\section{Background}\label{sec:bg}
+\textbf{Algorithms.} We use four model-free actor--critic methods: the on-policy PPO with a
+clipped surrogate objective~\cite{schulman2017ppo}, and the off-policy DDPG~\cite{lillicrap2016ddpg},
+TD3 (twin critics and delayed actor updates)~\cite{fujimoto2018td3} and SAC (entropy-regularized,
+automatic temperature)~\cite{haarnoja2018sac,haarnoja2018sacapps}. Since the informative reward
+arrives only at the end of a 170-step episode, the discount matters ($0.99^{170}=0.18$,
+$0.998^{170}=0.71$); every algorithm uses $\gamma=0.998$. Potential-based terms
+$\gamma\Phi(s')-\Phi(s)$ leave the optimal policy unchanged~\cite{ng1999shaping}.
+
+\textbf{ZV and ZVD shaping.} For a pendulum of length $l$, $\omega_n=\sqrt{g/l}$, damping ratio
+$\zeta$ and damped period $T_d=2\pi/(\omega_n\sqrt{1-\zeta^2})$, the ZV shaper has impulses
+$A_1=1/(1+K)$ at $t=0$ and $A_2=K/(1+K)$ at $T_d/2$, $K=e^{-\zeta\pi/\sqrt{1-\zeta^2}}$. ZVD adds a
+third impulse at $T_d$ (amplitudes $\propto1:2K:K^2$), widening the frequency band of low residual
+at the cost of another half period~\cite{singer1990preshaping}.
+
+\textbf{Related work.} Zhang \emph{et al.}~\cite{zhang2023crane} use domain randomization and
+memory for RL crane control under mass changes; Zhong \emph{et al.}~\cite{zhong2024gantry} train
+SAC for time-optimal gantry transport; Qiu \emph{et al.}~\cite{qiu2026hybrid} add a TD3 residual to
+a sliding-mode controller; Pang \emph{et al.}~\cite{pang2026shipboard} prefer sampling-based MPC
+over RL for shipboard sway; Picchi and Brell-\c{C}okcan~\cite{picchi2025kumaraswamy} address
+bounded actions. Kotaniemi \emph{et al.}~\cite{kotaniemi2025datadriven} tune shapers from data, and
+Bazzi \emph{et al.}~\cite{bazzi2024simplified} find shaping-like strategies in human motion.
+Energy enters RL objectives as regularization~\cite{liang2024energy}, projected
+gradients~\cite{peri2025pegrad} or constraints~\cite{wachi2024survey,kushwaha2025saferl};
+randomization~\cite{curtis2025flow,da2025sim2real} motivates our robustness tests. None of these
+compares RL with input shaping through the same plant, drive, move time and energy meter.
+
+% ============================================================================================
+\section{Method}\label{sec:method}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.6mm]},
+  lab/.style={font=\scriptsize, inner sep=1pt},
+  blk/.style={draw, rounded corners=2pt, align=center, minimum height=7mm, minimum width=22mm,
+              inner sep=2pt, fill=#1}, blk/.default=gray!8]
+\node[blk=blue!8] (agent) {Agent $\pi_\theta$\\PPO/SAC/TD3/DDPG};
+\node[blk, right=14mm of agent] (drive) {DC drive: $\pm\SI{24}{V}$,\\$i\le\SI{12}{A}$};
+\node[blk, below=5mm of drive] (plant) {Trolley--pendulum\\RK4, \SI{5}{ms}};
+\node[blk, below=5mm of agent] (obs) {Observation\\full / trolley / time};
+\node[blk=orange!10, below=5mm of plant] (hold) {Brake + \SI{10}{s}\\hold};
+\node[blk=orange!10, below=5mm of obs] (rew) {Reward};
+\draw[->] (agent) -- node[lab,above]{$u_t$} (drive);
+\draw[->] (drive) -- node[lab,right]{$F=k_F i$} (plant);
+\draw[->] (plant) -- (obs);
+\draw[->] (obs) -- (agent);
+\draw[->] (plant) -- node[lab,right]{$T_\text{move}$} (hold);
+\draw[->] (hold) -- node[lab,above,align=center]{$e_x,v_b,$\\$\theta_\text{res},E$} (rew);
+\coordinate (L) at ($(agent.west)+(-3mm,0)$);
+\draw[->] (rew.west) -- (rew.west -| L) -- node[lab,left]{$r$} (L) -- (agent.west);
+\end{tikzpicture}
+\caption{Agent--environment loop. Baselines replace the agent with a PD + feedforward
+controller tracking a (shaped) reference.}
+\label{fig:loop}
+\end{figure}
+
+\subsection{Plant, drive and episode}
+A trolley ($m_c=\SI{20}{kg}$) carries a payload ($m_p=\SI{40}{kg}$) on a cable of length
+$l=\SI{6}{m}$ ($\omega_n=\SI{1.279}{rad/s}$, $T_d=\SI{4.91}{s}$, $\zeta=0.005$). With $\theta$ the
+cable angle from the downward vertical,
+\begin{align}
+M\ddot x+m_p l\,(\ddot\theta\cos\theta-\dot\theta^2\sin\theta) &= F_m-F_f(\dot x), \label{eq:trolley}\\
+l\,\ddot\theta+\ddot x\cos\theta+g\sin\theta+2\zeta\omega_n l\,\dot\theta &= 0, \label{eq:pend}
+\end{align}
+where $M=m_c+J_mN^2/r^2+m_p$ and $F_f(\dot x)=b\dot x+F_c\tanh(\dot x/\varepsilon)$ is viscous
+($b=\SI{5}{N\,s/m}$) plus smoothed Coulomb ($F_c=\SI{5}{N}$) friction. Equations
+\eqref{eq:trolley}--\eqref{eq:pend} are integrated with the classical fourth-order Runge--Kutta
+method (RK4) at a fixed step of \SI{5}{ms}. A DC motor ($R=\SI{0.5}{\Omega}$,
+$K_t=K_e=\SI{0.05}{N\,m/A}$) drives the trolley through a 10:1 gear and a \SI{5}{cm} pulley, so
+$F_m=k_Fi$ with $k_F=\SI{10}{N/A}$; the drive clips the voltage to \SI{24}{V} and the current to
+\SI{12}{A}. Back-EMF damping ($\SI{200}{N\,s/m}$) makes the voltage act like a velocity command
+with a \SI{0.32}{s} lag. The energy is the electrical input without regeneration,
+$E=\int\max(Vi,0)\,dt$.
+
+The task is a \SI{4}{m} transfer in the ZV move time $T_\text{move}=\SI{8.5}{s}$ (a
+\SI{6}{s} trapezoid plus $T_d/2$, rounded up): 170 steps of \SI{50}{ms} with zero-order hold of
+the normalized voltage $u\in[-1,1]$. Then the trolley is braked instantly and the payload swings
+freely for \SI{10}{s}; the residual $\theta_\text{res}$ is the largest $|\theta|$ in this hold.
+\textbf{Success} requires $|e_x|\le\SI{2}{cm}$, brake speed $|v_b|\le\SI{0.05}{m/s}$,
+$\theta_\text{res}\le0.5^\circ$ and $E\le1.2E_\text{ZV}$; a success with
+$\theta_\text{res}\le2\times0.071^\circ$ (twice ZV's) is \emph{ZV-comparable}. Episodes end early
+only on failure (rail limits, $|\theta|>30^\circ$).
+
+\textbf{Observations.} \emph{Full}: $x$, $\dot x$, $\theta$, $\dot\theta$, distance to go, time
+left, energy used and the previous action. \emph{Trolley-only}: without $\theta,\dot\theta$.
+\emph{Time-only}: elapsed time, so the policy is a fixed feedforward command like a shaper.
+
+\subsection{Reward}
+All rewards are terminal and shared by all algorithms. The main reward (v6) for an episode that
+ends without failure is
+\begin{align}
+r_T &= 10\,c(e_x)\,c(v_b)\,c(\theta_\text{res})\,e^{-\max(0,\,E/E_\text{budget}-1)},
+\label{eq:v6}\\
+c(e) &= \tfrac12 e^{-|e|/\text{tol}}+\tfrac12 e^{-|e|/(\kappa\,\text{tol})}, \label{eq:close}
+\end{align}
+with the success tolerances as scales, $\kappa=50,10,10$ and $E_\text{budget}=1.2E_\text{ZV}$; a
+failure gives $-1$. Every arrival scores in $[0,10]$, above any failure, so crashing cannot pay;
+ZV scores 7.98. A log-space variant (v10.1) keeps a gradient inside the tolerances:
+\begin{equation}
+\begin{split}
+r_T ={}& 5\cdot\mathbb{1}[\text{success}]-\textstyle\sum_i\ln(1+|e_i|/\text{tol}_i)\\
+&-3\max(0,\,E/1.1E_\text{ZV}-1),
+\end{split}\label{eq:v10}
+\end{equation}
+over $e_x,v_b,\theta_\text{res}$, with $-58$ for failure. Optional potential-based terms use
+$\Phi_x=-\ln(1+|x_\text{target}-x|/\SI{0.5}{m})$ and $\Phi_\theta=-(A/5^\circ)^2$ with
+$A=\sqrt{\theta^2+(\dot\theta/\omega_n)^2}$. Earlier rewards (linear penalties, additive energy
+terms, means of goal factors) were exploited (a deliberate rail crash) or produced chattering or
+stalling and were dropped.
+
+\subsection{Agents}
+Table~\ref{tab:hparams} lists the Stable-Baselines3~\cite{raffin2021sb3} settings (literature
+defaults, not tuned per reward). Two exploration variants were tested: \textbf{SN}, a SAC
+target-entropy anneal from $-1$ to $-3$ over 60--90\% of training, and a PPO log-std anneal.
+\textbf{Residual RL}~\cite{silver2018residual,johannink2019residual} applies
+$u_k=\operatorname{clip}(u_{\text{base},k}+0.25a_k)$ on top of a fixed base command.
+
+\begin{table}[t]
+\caption{Hyperparameters.}\label{tab:hparams}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & PPO & SAC & TD3 & DDPG\\
+\midrule
+networks & $64^2$ tanh & $256^2$ ReLU & $256^2$ ReLU & $256^2$ ReLU\\
+learning rate & $3\!\times\!10^{-4}$ (lin.) & $3\!\times\!10^{-4}$ & $10^{-3}$ & $10^{-3}$\\
+batch / envs & 512 / 8 & 256 / 1 & 256 / 1 & 256 / 1\\
+exploration & $\log\sigma_0=-1$ & auto entropy & $\mathcal{N}(0,0.1^2)$ & $\mathcal{N}(0,0.1^2)$\\
+env steps & $2\!\times\!10^6$ & $0.5$--$1\!\times\!10^6$ & $5\!\times\!10^5$ & $5\!\times\!10^5$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================================
+\section{Experimental Setup}\label{sec:setup}
+\textbf{Baselines} run through the same environment: unshaped, ZV and ZVD references tracked by a
+PD + feedforward voltage controller (ZVD compressed to \SI{8.5}{s}); a minimum-energy
+optimal-control (OC) command computed with CasADi for the same plant and horizon
+($0.737E_\text{ZV}$); and OC with time-varying LQR tracking.
+
+\textbf{Experiments.} 296 runs (279 from scratch, 17 fine-tunes) in five blocks: reward design
+with all four algorithms; a pre-registered factor test (reward $\times$ position shaping $\times$
+exploration anneal, 5--10 seeds per arm); observation and swing-shaping variants; energy
+fine-tuning of successful agents; and residual RL on fixed base commands. Arms, seeds and decision
+rules of the later blocks were written before launch. Every seed is reported; runs stopped by the
+divergence watchdog count as failures.
+
+\textbf{Evaluation.} The final model is evaluated in one deterministic nominal episode plus 20--100
+stochastic ones; success rates carry 95\% Wilson intervals and arms are compared with Fisher exact
+tests. Robustness: the policy or command runs unchanged at cable lengths $L/L_\text{nom}\in[0.5,1.5]$.
+
+\textbf{Impulse analysis.} The pendulum responds to the trolley acceleration $a(t)$ (taken from the
+simulation, incl.\ the brake, not the voltage action). Its residual swing is proportional to
+$|P(T)|$, with
+\begin{equation}
+P(t)=\int_0^t a(\tau)\,e^{(\zeta\omega_n-j\omega_d)\tau}\,d\tau, \label{eq:phasor}
+\end{equation}
+so a shaped move is one whose phasor returns to zero. To ask \emph{how} it gets there, we fit an
+\emph{equivalent shaper}: non-negative impulses $A_i$ at $t_i$ such that $a\approx a_\text{ref}*
+\sum_iA_i\delta(t-t_i)$ for a bang--coast--bang reference $a_\text{ref}$ of the same distance
+(non-negative least squares, fit quality $R^2$). On the environment's own ZV and ZVD moves the fit
+recovers $0.53/0.46$ at $0/0.50T_d$ and $0.25/0.49/0.24$ at $0/0.49/0.99T_d$ ($R^2=0.99$), so the
+method works despite the motor lag and the PD tracker. A linear model is accurate here (error
+$\le0.45\%$ of the peak swing).
+
+% ============================================================================================
+\section{Results}\label{sec:results}
+
+\subsection{What made agents succeed (RQ1, RQ3)}
+Of the 279 runs from scratch, 36 succeeded and 13 are ZV-comparable. TD3 and DDPG never
+succeeded, and neither did the early reward versions. Table~\ref{tab:arms} lists the arms that
+worked. Exploration mattered more than the reward's form: the SAC entropy anneal (SN) gave 6/10
+final successes (9/10 best checkpoints, 60\% of stochastic episodes) versus 3/10 without it. PPO
+needed the log-space reward \emph{and} position shaping (Z2: 6/10 versus 1/10 for v6, Fisher
+$p=0.057$). Adding swing shaping to SN (T3) gave 7/10, not distinguishable from SN ($p=1.0$). With
+3--10 seeds per arm most differences are suggestive only.
+
+\begin{table}[t]
+\caption{Arms with successful seeds (final models, deterministic; 95\% Wilson CI; medians over
+seeds of residual and energy).}\label{tab:arms}
+\centering\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Arm & Setup & Success (CI) & $\theta_\text{res}$ & $E/E_\text{ZV}$\\
+\midrule
+SN & SAC, v6, entropy anneal & 6/10 (0.31--0.83) & $0.10^\circ$ & 0.99\\
+T3 & SN + swing shaping & 7/10 (0.40--0.89) & $0.30^\circ$ & 0.94\\
+S4 & SAC, v6 & 3/10 (0.11--0.60) & $0.45^\circ$ & 1.07\\
+Z2 & PPO, v10.1 + pos.\ shaping & 6/10 (0.31--0.83) & $0.37^\circ$ & 0.89\\
+ROC & PPO residual on OC & 6/10 (0.31--0.83) & $0.23^\circ$ & 0.77\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The ZV-comparable agents}
+Table~\ref{tab:best} compares them with the references. Three SAC agents leave less swing than ZV at
+$0.94$--$1.01E_\text{ZV}$, and T3 s5 at $1.09E_\text{ZV}$. Fig.~\ref{fig:motion} shows how: the SAC agents front-load the voltage,
+reaching \SI{0.7}{m/s} in \SI{0.6}{s} with a larger transit swing ($4^\circ$ vs.\ $2.7^\circ$ for
+ZV), then remove the swing during the slower remainder of the move.
+
+\begin{table}[t]
+\caption{ZV-comparable agents and references (nominal, deterministic). Worst: largest residual
+over $L/L_\text{nom}\in[0.7,1.3]$. Shaper: major equivalent impulses, $A$@$t/T_d$.}\label{tab:best}
+\centering\footnotesize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lccccl@{}}
+\toprule
+ & $|e_x|$ & $\theta_\text{res}$ & $E/E_\text{ZV}$ & worst & shaper\\
+ & [mm] & [$^\circ$] & & [$^\circ$] & \\
+\midrule
+ZV & 2 & 0.071 & 1.00 & 1.60 & .53@0, .46@.50\\
+ZVD (8.5 s) & 3 & 0.026 & 0.92 & 1.80 & .25@0, .49@.49, .24@.99\\
+OC (min.\ energy) & 1 & 0.000 & 0.74 & 1.82 & --\\
+\midrule
+SAC SN s9 & 3 & 0.035 & 1.01 & 4.21 & .48@0, .32@.63\\
+SAC SN s1 & 2 & 0.062 & 0.94 & 0.43 & .56@0, .33@.70\\
+SAC S4 s1 & 2 & 0.048 & 0.97 & 0.32 & --\\
+SAC T3 s5 & 5 & 0.043 & 1.09 & 0.30 & .55@0, .29@.72\\
+SAC T3 s8 & 3 & 0.099 & 1.17 & 0.32 & .54@0, .28@.68\\
+PPO ROC s3 & 7 & 0.085 & 0.79 & 0.47 & .27@.03, .38@.46, .31@.85\\
+PPO ROC s6 & 7 & 0.112 & 0.76 & 0.71 & --\\
+PPO ROC s0 & 18 & 0.134 & 0.79 & 0.48 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{report/fig_motion.pdf}
+\caption{Move phase of the shaping baselines and three ZV-comparable agents: trolley velocity,
+swing and motor voltage.}
+\label{fig:motion}
+\end{figure}
+
+\subsection{Do the agents shape the command? (RQ2)}
+Fig.~\ref{fig:shaping} applies the impulse analysis. All SAC agents open with one short, strong
+impulse ($0.53$--$0.70$\,m/s within $\approx0.1T_d$, 55--72\% of the accelerating area): a ZV-like
+first impulse. The second impulse is missing: the equivalent shaper puts only $0.28$--$0.33$ at
+$0.63$--$0.72T_d$ (ZV: $0.5$ at $0.5T_d$), the fixed ZV shaper fits worse than a constant
+($R^2<0$), and the best free fit reaches $R^2=0.76$--$0.78$ against $0.99$ for the baselines. The
+remainder is a sequence of small decelerations that steers the phasor back to zero
+(Fig.~\ref{fig:shaping}a). We call this \emph{kick-then-feedback}. Its feedforward part is as
+narrow as ZV's: replaying the agents' acceleration open loop keeps $\le0.5^\circ$ over a cable-length
+band of width $0.11$--$0.23$ (ZV $0.24$, ZVD $0.41$). In closed loop, however, SN s1 stays within
+$0.5^\circ$ over $0.7$--$1.5L$ and T3 s5/s8 over the whole $0.5$--$1.5L$, against $0.9$--$1.0L$
+for ZV and $0.9$--$1.2L$ for ZVD (Fig.~\ref{fig:shaping}c); SN s9 fails below $0.8L$. The
+robustness therefore comes from feedback on the observed swing, not from a wide-notch command.
+
+The ROC agent is different: its equivalent shaper has three impulses ($0.27/0.38/0.31$ at
+$0.03/0.46/0.85T_d$, $R^2=0.87$), and its open-loop band ($0.43$) matches ZVD's. This structure is
+inherited from the OC base command rather than learned from scratch.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{report/fig_shaping.pdf}
+\caption{Impulse analysis of the baselines and ZV-comparable agents. (a) Phasor $P(t)$ of the
+trolley acceleration (Eq.~\ref{eq:phasor}); the residual is proportional to the distance of the
+end point from 0. ZV and ZVD make symmetric loops, SAC SN s9 makes a large first excursion (the
+kick) and returns by corrections. (b) Equivalent shaper impulses (small offsets for legibility).
+(c) Closed-loop residual when the cable length differs from the design value; dotted: $0.5^\circ$.}
+\label{fig:shaping}
+\end{figure*}
+
+\textbf{Without the swing in the observation} no agent found the shaping solution. Trolley-only
+SAC agents reach the target within \SI{2}{cm} with a smooth ZV-like voltage but leave
+$2$--$5^\circ$; time-only agents stayed at the start. A CMA-ES search~\cite{hansen2016cma} over
+open-loop voltage commands finds commands that succeed under the same rewards
+($0.006^\circ$), so these failures are failures of exploration and credit assignment, not of the
+reward.
+
+\subsection{Energy (RQ4)}
+All successful SAC agents sit at $0.93$--$1.17E_\text{ZV}$, 27--59\% above the OC front. Fine-tuning
+them with a staged energy reference or a success-gated energy bonus kept every success but did not
+lower the energy (median $0.987$ before, $0.990$ and $0.988$ after; Wilcoxon $p=1.0$). An
+energy-aware reference did work: the ROC agents, a PPO correction of $\pm\SI{6}{V}$ on the OC
+command trained with random cable lengths ($\pm20\%$), succeed in 6/10 seeds at a median
+$0.77E_\text{ZV}$ (best $0.752$, within 2\% of the front), with three seeds ZV-comparable. Their
+worst residual over $0.7$--$1.3L$ is $0.47$--$0.92^\circ$, against $1.82^\circ$ for the OC command
+alone and $1.68^\circ$ for OC with LQR tracking. These runs were exploratory follow-ups with rules
+written before launch.
+
+% ============================================================================================
+\section{Discussion}\label{sec:discussion}
+\textbf{RL versus ZV.} On the shaper's own terms, the best SAC agents match or beat ZV in residual
+swing and energy and are more robust to cable-length error, but they reach this by a different
+route: a ZV-like first impulse followed by swing feedback, not a two-impulse shaper. This answers
+RQ2 for agents that see the swing. Without the swing in the observation the terminal reward was
+too sparse a signal for a property of the whole 170-step command, although the reward's optimum
+contains it.
+
+\textbf{Reward and exploration.} The one design rule that mattered was to make every arrival worth
+more than any failure; after that, exploration settings (a late entropy anneal for SAC, position
+shaping with a log-space reward for PPO) decided success more than the reward's form. TD3 and DDPG
+never learned the task with default settings.
+
+\textbf{Energy.} Energy pressure added to an already successful policy did not move it: the
+minimum-energy motion is far from it in action space. Starting from the minimum-energy command and
+learning only a correction kept its energy and added robustness, which neither pure RL nor TV-LQR
+achieved here.
+
+\textbf{Limitations.} Simulation only, one plant and cable length, an instantaneous brake, default
+hyperparameters, and 3--10 seeds per arm; the impulse analysis covers 5 of the 13 ZV-comparable
+agents.
+
+% ============================================================================================
+\section{Conclusion}\label{sec:conclusion}
+Under one plant, drive, move time and energy meter, deep RL reached ZV-level residual swing at
+ZV-level energy in some seeds (best SAC: $0.035^\circ$ at $1.01E_\text{ZV}$; ZV: $0.071^\circ$),
+with 60--70\% of seeds succeeding in the best setups. SAC with a late entropy anneal was the most
+reliable learner; TD3 and DDPG failed. The successful agents do not rediscover ZV: an impulse
+analysis shows one ZV-like opening impulse followed by swing feedback, which makes them more
+robust to cable-length errors than ZV or ZVD. Agents without swing observations never learned to
+shape. A residual PPO policy on the minimum-energy command reached ZV-level swing at
+$0.76$--$0.79E_\text{ZV}$. Future work: memory or an asymmetric critic for the feedforward case,
+more seeds per arm, and hardware validation.
+
+\section*{Contribution Statement}
+This is an individual project. Mahdi T. Zein Al Dine defined the research question and protocol,
+designed the environment, baselines, rewards and experiments, analysed the results and wrote this
+report. AI-assisted development (Claude Code) was used to implement code from written
+specifications, run and monitor experiments and draft text; all decisions, results and their
+interpretation were checked by the author, as allowed by the course guidelines.
+
+\section*{Code and Reproducibility}
+Code, configurations, the decision log with every pre-registered rule, the table of all 296 runs
+and the commands that reproduce every table and figure: \url{https://github.com/mahdzd/RL_vs_ZV_Crane_controller}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

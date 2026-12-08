@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crane-rl"
+version = "0.1.0"
+description = "Overhead crane Gymnasium environment with DC motor, energy accounting and ZV/ZVD input-shaping baselines"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Mahdi" }]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "gymnasium>=1.0",
+    "matplotlib>=3.8",
+    "pyyaml>=6.0",
+    "pillow>=10.0",
+    "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov", "ruff"]
+train = ["stable-baselines3>=2.4", "sb3-contrib>=2.4", "tensorboard"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long-running tests (deselect with -m 'not slow')"]
+addopts = "-m 'not slow'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
+# E741: `l` is the cable-length symbol used throughout the spec and the physics literature.
+ignore = ["E741"]

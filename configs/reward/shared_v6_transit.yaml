@@ -1,0 +1,37 @@
+# Reward v6 + transit-swing factor (D-044 arm T4): arrival score x exp(-int theta^2 dt / 0.00726 rad^2 s),
+# 0.00726 = ZV's transit int theta^2 dt (so ZV itself gets x e^-1). Otherwise identical to v6.
+# Shared reward v6: bounded "closeness" form (D-031). Replaces the linear, clipped penalties.
+# Terminal (end of move + hold):  r_T = 10 * c(pos) * c(vel) * c(residual) * exp(-max(0, E/E_budget - 1))
+#   c(e) = 0.5 exp(-|e|/tol) + 0.5 exp(-|e|/(far tol)); tol = task tolerances (0.02 m, 0.05 m/s,
+#   0.5 deg); far = 50 / 10 / 10 (about 1 m, 0.5 m/s, 5 deg) so there is a pull over the whole move.
+# Failure (rail / swing / NaN): -1.  Every arrival scores >= 0 > -1, so crashing on purpose can
+# never pay (no fail-vs-clip bookkeeping). Returns stay in [-1, 10]. No per-step terms.
+# Values: ZV ~ +8.0, unshaped ~ +0.5, do-nothing ~ +0.0, rail crash -1.
+form: terminal_hinge
+residual_metric: max
+residual_floor_deg: 0.01
+sway_scale_deg: 5.0
+pos_floor_m: 0.005
+closeness_far_pos: 50.0
+closeness_far_vel: 10.0
+closeness_far_res: 10.0
+closeness_energy_k: 1.0
+weights:
+  closeness: 10.0
+  fail: 1.0
+  pos: 0.0
+  pos_log: 0.0
+  vel: 0.0
+  residual: 0.0
+  residual_log: 0.0
+  success: 0.0
+  energy_linear: 0.0
+  step_energy: 0.0
+  action_rate: 0.0
+  sway: 0.0
+  saturation: 0.0
+  progress: 0.0
+clip: {}
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 0.0}   # energy is inside closeness
+gamma: 0.998
+factors: {transit_k: 1.0, transit_ref: 0.00726, smooth_k: 0.0, smooth_ref: 1.0}

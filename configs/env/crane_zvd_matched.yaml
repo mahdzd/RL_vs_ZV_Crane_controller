@@ -1,0 +1,4 @@
+# Same as nominal, but the move duration matches the ZVD shaper (T_base + T_d).
+base: crane_nominal.yaml
+task:
+  duration_match: zvd

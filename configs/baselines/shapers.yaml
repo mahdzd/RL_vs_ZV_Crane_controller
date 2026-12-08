@@ -1,0 +1,6 @@
+# Baseline tracking controller (spec Section 6.3).
+# Kp = 400, Kd = 60 chatters at 50 ms control (current saturates); 200/30 is clean.
+tracking:
+  Kp: 200.0   # [V/m]
+  Kd: 30.0    # [V s/m]
+shapers: [unshaped, zv, zvd]

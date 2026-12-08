@@ -1,0 +1,39 @@
+# PPO v9 with tanh-squashed actions (D-040): ppo_v9 + policy_kwargs.squash_output (gSDE kept), so the action mean cannot run outside [-1, 1]. Hyperparameters from Mahdi's plan (Section 3.3), not tuned on this env.
+# Deviations (D-037): batch 2720 instead of 2048 (n_steps * n_envs = 170 * 32 = 5440 must be a
+# multiple of the batch); vec dummy (32 envs in one process) so one seed = one process (rule:
+# never more processes than physical cores - 1).
+algo: ppo
+policy: MlpPolicy
+env_config: configs/env/crane_nominal.yaml
+reward_config: configs/reward/v9.yaml
+env_overrides: ["obs.mode=full_v8"]
+n_envs: 32
+vec: dummy
+total_timesteps: 5_000_000
+seed: 0
+device: cpu
+normalize_obs: true
+ppo:
+  learning_rate: 3.0e-4
+  lr_schedule: linear
+  n_steps: 170               # = decisions per episode
+  batch_size: 2720
+  n_epochs: 10
+  gamma: 0.999
+  gae_lambda: 0.98
+  clip_range: 0.2
+  ent_coef: 0.0
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  target_kl: 0.02
+  normalize_advantage: true
+  use_sde: true
+  sde_sample_freq: 4
+policy_kwargs:
+  net_arch: {pi: [256, 256], vf: [256, 256]}
+  activation_fn: tanh
+  ortho_init: true
+  squash_output: true        # D-040: tanh bound (SB3 allows it only with use_sde)
+eval: {every_steps: 10_000, n_episodes: 1, eval_seed_base: 10_000, select: primary}
+checkpoint_every_steps: 500_000
+log: [csv, tensorboard]

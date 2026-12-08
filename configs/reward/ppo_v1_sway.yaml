@@ -1,0 +1,3 @@
+# ppo_v1 + small in-motion sway penalty (ablation only: ZV itself swings during the move).
+base: ppo_v1.yaml
+weights: {sway: 0.5}

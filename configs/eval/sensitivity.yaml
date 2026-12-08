@@ -1,0 +1,5 @@
+# Sensitivity sweep: residual vs plant frequency ratio for shapers designed at nominal.
+omega_ratio: {low: 0.6, high: 1.4, n: 33}   # omega / omega_design; l = g / omega^2
+controllers: [unshaped, zv, zvd]
+seeds: [0]
+analytical_points: 401

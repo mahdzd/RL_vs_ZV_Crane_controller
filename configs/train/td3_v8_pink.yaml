@@ -1,0 +1,30 @@
+# TD3 v8 with pink (1/f) action noise, beta 1 (D-037): the one TD3 rerun of Phase 3. Same env,
+# reward and gamma as SAC v8; other hyperparameters as td3_baseline (untuned literature defaults).
+algo: td3
+policy: MlpPolicy
+env_config: configs/env/crane_nominal.yaml
+reward_config: configs/reward/v8.yaml
+env_overrides: ["obs.mode=full_v8"]
+n_envs: 1
+vec: dummy
+total_timesteps: 500_000
+seed: 0
+device: cpu
+normalize_obs: true
+td3:
+  learning_rate: 1.0e-3
+  buffer_size: 1_000_000
+  learning_starts: 10_000
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.999
+  train_freq: 1
+  gradient_steps: 1
+  policy_delay: 2
+  target_policy_noise: 0.2
+  target_noise_clip: 0.5
+action_noise: {type: pink, sigma: 0.1, beta: 1.0, length: 170}
+policy_kwargs: {net_arch: {pi: [256, 256], qf: [256, 256]}, activation_fn: relu}
+eval: {every_steps: 10_000, n_episodes: 1, eval_seed_base: 10_000, select: primary}
+checkpoint_every_steps: 100_000
+log: [csv, tensorboard]

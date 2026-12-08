@@ -1,0 +1,39 @@
+# PPO baseline. UNTUNED starting point (PPO spec Section 4.2); do not present as tuned.
+algo: ppo
+policy: MlpPolicy
+env_config: configs/env/crane_nominal.yaml
+reward_config: configs/reward/shared_v6.yaml   # D-032 (bounded closeness reward, shared by all algorithms)
+env_overrides: []               # e.g. ["obs.mode=open_loop"]
+n_envs: 8
+vec: subproc                    # dummy for tests / debugging
+total_timesteps: 2_000_000      # ~11.8k episodes of 170 steps
+seed: 0
+device: cpu
+ppo:
+  learning_rate: 3.0e-4
+  lr_schedule: linear           # linear decay to 0 | constant
+  n_steps: 1024                 # per env -> 8192 samples per update (~48 episodes)
+  batch_size: 512
+  n_epochs: 10
+  gamma: 0.998                  # terminal reward 170 steps away: 0.998^170 = 0.71
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.0
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantage: true
+  use_sde: false
+policy_kwargs:
+  net_arch: {pi: [64, 64], vf: [64, 64]}
+  activation_fn: tanh
+  log_std_init: -1.0            # action noise sigma ~0.37 instead of 1.0
+  ortho_init: true
+normalize_reward: false         # VecNormalize(reward only); obs already normalized by the env
+eval:
+  every_steps: 50_000
+  n_episodes: 5                 # nominal, deterministic policy
+  eval_seed_base: 10_000        # disjoint from training seeds
+checkpoint_every_steps: 250_000
+log: [csv, tensorboard]         # add stdout for SB3's console table
+curriculum: null                # or {type: budget, factors: [2.0, 1.5, 1.2], switch_at: [0.3, 0.6]}

@@ -1,0 +1,12 @@
+# Shared reward v5 = shared_v4 with swing weighted more (D-030).
+# Why: v4 reached the target (pos err 0.077 m) and cut the noise reliance, but the residual rose
+# to 0.63 deg (v3: 0.083): with energy now expensive, a 0.63 deg swing cost only ~-4.
+# Changes: residual 3 -> 6, residual_log 0.5 -> 2, fail 1000 -> 1100.
+# Worst arrival penalty: terminal 3*200 + 2*5 + 1*20 + 6*20 + 2*5 + 10*10 = 860
+#   (max_terminal_penalty, tested) + per step ~89  ->  ~949 < fail 1100.
+# Changing this file requires retraining every algorithm.
+base: shared_v4.yaml
+weights:
+  residual: 6.0
+  residual_log: 2.0
+  fail: 1100.0

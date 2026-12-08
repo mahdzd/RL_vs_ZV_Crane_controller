@@ -1,0 +1,2 @@
+agent,closed_loop_pos_err_m,replay_pos_err_m,closed_loop_residual_deg,replay_residual_deg,closed_loop_E_ratio,replay_E_ratio,max_abs_dx_m
+V4_sac_openloop_v6 s0,0.8371670675563463,0.8371670675563463,8.814898328025166,8.814898328025166,4.466417756300284,4.466417756300284,0.0

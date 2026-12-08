@@ -1,0 +1,60 @@
+# Nominal crane environment (spec Section 3.3). SI units unless the key ends in _deg.
+seed: 0
+plant:
+  mc: 20.0          # trolley mass [kg]
+  mp: 40.0          # payload mass [kg]
+  l: 6.0            # cable length [m]  -> T_n ~ 4.914 s
+  zeta: 0.005       # payload damping ratio (phenomenological)
+  g: 9.81           # gravity [m/s^2]
+  b_visc: 5.0       # trolley viscous friction [N s/m]
+  f_coulomb: 5.0    # trolley Coulomb friction [N]
+  coulomb_eps: 0.01 # tanh smoothing speed [m/s]
+motor:
+  R: 0.5            # armature resistance [ohm]
+  Kt: 0.05          # torque constant [N m/A]
+  Ke: 0.05          # back-EMF constant [V s/rad] (= Kt in SI)
+  N: 10.0           # gear ratio [-]
+  r: 0.05           # pulley radius [m]
+  J_m: 1.0e-4       # rotor inertia [kg m^2]
+  V_max: 24.0       # supply voltage limit [V]
+  i_max: 12.0       # drive current limit [A]
+  eta_regen: 0.6    # efficiency for the partial-regeneration energy variant [-]
+sim:
+  dt_phys: 0.005    # [s]
+  dt_ctrl: 0.05     # [s]
+task:
+  x0: 0.0           # [m]
+  x_target: 4.0     # [m] travel distance D = 4 m
+  base_profile:
+    type: trapezoidal   # trapezoidal | min_jerk
+    v_max: 1.0          # [m/s]
+    a_max: 0.5          # [m/s^2]  -> T_base = 6.0 s
+    T: null             # [s] duration for min_jerk only
+  duration_match: zv    # zv | zvd | fixed
+  T_fixed: null         # [s] used when duration_match = fixed
+  T_hold: 10.0          # [s] ~2 T_n of free swing after braking
+  tol_pos: 0.02         # [m]
+  tol_vel: 0.05         # [m/s] trolley speed at brake time
+  tol_residual_deg: 0.5 # [deg] max |theta| in hold phase for success
+obs:
+  mode: full            # full | trolley_only | open_loop
+  oracle: false
+  include_energy: true
+  include_prev_action: true
+  scales: {x: 4.0, xdot: 1.0, theta: 0.1, thetadot: 0.15}   # normalization [m, m/s, rad, rad/s]
+action:
+  rate_limit: null      # max |du| per control step, or null
+  lowpass_tau: null     # [s] first-order filter time constant, or null
+  delay_steps: 0        # control steps of pure delay
+failure:
+  theta_max_deg: 30.0
+  rail_min: -1.0        # [m]
+  rail_max: 5.0         # [m]
+reward:
+  form: terminal_hinge
+  weights: {pos: 1.0, vel: 1.0, residual: 1.0, success: 1.0, fail: 10.0,
+            step_energy: 0.0, action_rate: 0.0, progress: 0.0}
+  energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 10.0}
+  gamma: 0.99   # only used by the potential-based progress term
+randomization:
+  enabled: false

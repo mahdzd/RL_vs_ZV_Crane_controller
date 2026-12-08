@@ -1,0 +1,3 @@
+# shared_v1 with energy_budget.factor = 1.0.
+base: shared_v1.yaml
+energy_budget: {factor: 1.0}

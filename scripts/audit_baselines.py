@@ -1,0 +1,286 @@
+"""Baseline audits of the final-review plan (D-045, Section 4.1). No training.
+
+1. ZV / ZVD impulse timing as implemented (5 ms reference grid) vs the exact design, and the
+   residual the rounding causes (classic V(omega_n)).
+2. Shaper sanity: predicted residual R(omega) = |A(j omega)| omega / g of the *achieved* trolley
+   acceleration (move + brake impulse) and of the ideal reference, for unshaped, ZV, ZVD at
+   8.5 s (compressed base, D-014) and ZVD at its own move time (P-5 second setting); the
+   simulated cable-length sweep 0.7-1.3 x against R(omega(L)).
+3. OC + TV-LQR: the published variant tracks the full nominal state including theta(t); add a
+   trolley-only-tracking variant and one with weak swing weights; L sweep.
+4. ZV + swing feedback: ZV tracker voltage + k_d thetadot (+ k_p theta), tuned once on the nominal
+   plant (nominal success and a 2-deg initial swing), frozen, then the L sweep.
+
+Usage:
+    python scripts/audit_baselines.py [--out results/final]
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import math
+import sys
+import warnings
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from crane_rl.analysis import mechanism as M  # noqa: E402
+from crane_rl.analysis.metrics import episode_metrics  # noqa: E402
+from crane_rl.analysis.tables import md_table  # noqa: E402
+from crane_rl.analysis.tools import ReplayPolicy, rollout_obs  # noqa: E402
+from crane_rl.baselines.policies import BaselinePolicy, ShaperPolicy, make_baseline  # noqa: E402
+from crane_rl.baselines.profiles import make_reference  # noqa: E402
+from crane_rl.baselines.shapers import (  # noqa: E402
+    Shaper,
+    delays_in_samples,
+    make_shaper,
+    residual_vibration_ratio,
+)
+from crane_rl.config import EnvConfig, compute_derived, load_env_config  # noqa: E402
+from crane_rl.envs.crane_env import CraneEnv  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).parent))
+NOM = "configs/env/crane_nominal.yaml"
+RC = "configs/reward/shared_v6.yaml"
+L_RATIOS = np.round(np.arange(0.7, 1.31, 0.05), 2)
+G = 9.81
+
+
+def run(cfg: EnvConfig, pol, options=None):  # noqa: ANN001, ANN201
+    """Deterministic episode -> (trajectory, metrics)."""
+    tr, _ = rollout_obs(CraneEnv(cfg, record=True), pol, 0, options, True)
+    return tr, episode_metrics(tr, cfg.sim.dt_ctrl)
+
+
+def l_sweep(cfg: EnvConfig, factory) -> list[dict]:  # noqa: ANN001
+    """Simulated residual / success over L ratios (fresh policy per episode)."""
+    out = []
+    for r in L_RATIOS:
+        _, m = run(cfg, factory(), {"params": {"l": cfg.plant.l * float(r)}})
+        out.append({"ratio": float(r), "residual_deg": m["residual_deg"],
+                    "success": bool(m["success"]), "pos_err_m": m["pos_err_m"],
+                    "failure": m["failure"]})
+    return out
+
+
+class ZvFeedback(BaselinePolicy):
+    """ZV tracker + swing feedback on the deviation from ZV's nominal swing trajectory:
+    V = V_ZV-tracker + k_p (theta - theta_ZV,k) + k_d (thetadot - thetadot_ZV,k) [V] (true state).
+    Identical to ZV on the nominal plant; acts only on disturbances and model error. With the
+    motor's back-EMF the trolley behaves like a velocity source, so k_p (velocity ~ theta) is the
+    damping term."""
+
+    name = "zv_fb"
+
+    def __init__(self, cfg: EnvConfig, kp: float, kd: float, th_ref: np.ndarray,
+                 thd_ref: np.ndarray) -> None:
+        self.inner = ShaperPolicy(cfg, "zv")
+        self.cfg, self.kp, self.kd = cfg, kp, kd
+        self.th_ref, self.thd_ref = th_ref, thd_ref
+
+    def reset(self, env):  # noqa: ANN001, ANN201
+        """Bind env and the inner ZV tracker."""
+        super().reset(env)
+        self.inner.reset(env)
+
+    def predict(self, obs, state=None, episode_start=None, deterministic=True):  # noqa: ANN001, ANN201
+        """ZV tracker action plus the swing feedback (normalized, saturated)."""
+        u = float(self.inner.predict(obs)[0][0])
+        k = min(int(self.env.step_index), len(self.th_ref) - 1)
+        e_th = float(self.env.state[2]) - self.th_ref[k]
+        e_thd = float(self.env.state[3]) - self.thd_ref[k]
+        u += (self.kp * e_th + self.kd * e_thd) / self.cfg.motor.V_max
+        return np.array([min(max(u, -1.0), 1.0)], np.float32), None
+
+
+def main() -> int:  # noqa: PLR0915
+    """Entry point."""
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default="results/final")
+    args = ap.parse_args()
+    warnings.filterwarnings("ignore")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    cfg = load_env_config(NOM, reward_config=RC)
+    d = compute_derived(cfg)
+    wn, zeta, L0 = d.omega_n_nominal, cfg.plant.zeta, cfg.plant.l
+    text = ["# Baseline audits (final-review plan 4.1, D-045)", "",
+            "Generated by `scripts/audit_baselines.py`. Deterministic, nominal plant unless "
+            "stated. R(omega) = |A(j omega)| omega / g = predicted free-swing amplitude of the "
+            "same command on a pendulum of frequency omega (A = transform of the full trolley "
+            "acceleration incl. the brake impulse).", ""]
+
+    # ---- 1. timing
+    rows = []
+    for name in ("zv", "zvd"):
+        sh = make_shaper(name, wn, zeta)
+        k = delays_in_samples(sh, cfg.sim.dt_phys)
+        t_used = k * cfg.sim.dt_phys
+        sh_used = Shaper(sh.amplitudes, t_used, sh.name)
+        rows.append({"shaper": name.upper(), "t_exact_s": ", ".join(f"{t:.4f}" for t in sh.times),
+                     "t_used_s": ", ".join(f"{t:.4f}" for t in t_used),
+                     "amplitudes": ", ".join(f"{a:.4f}" for a in sh.amplitudes),
+                     "V(omega_n) exact": residual_vibration_ratio(sh, wn, zeta),
+                     "V(omega_n) rounded": residual_vibration_ratio(sh_used, wn, zeta),
+                     "rounding residual [deg] (x unshaped 5.89)":
+                     residual_vibration_ratio(sh_used, wn, zeta) * 5.885})
+    text += ["## 1. Impulse timing (D-035 check)", "",
+             "The reference is built on the 5 ms physics grid (impulse times rounded to 5 ms, "
+             "error <= 2.5 ms) and tracked by the PD + feedforward controller at 50 ms; the "
+             "impulse times are not rounded to the 50 ms control grid. omega_n = "
+             f"{wn:.5f} rad/s, T_d/2 = {math.pi / wn:.4f} s.", "", md_table(pd.DataFrame(rows),
+                                                                             "{:.5f}"), ""]
+
+    # ---- 2. shaper sanity
+    cfg_zvd = dataclasses.replace(cfg, task=dataclasses.replace(cfg.task, duration_match="zvd"))
+    ctrls = {"Unshaped": (cfg, lambda: make_baseline("unshaped", cfg)),
+             "ZV": (cfg, lambda: make_baseline("zv", cfg)),
+             "ZVD (8.5 s, compressed base)": (cfg, lambda: make_baseline("zvd", cfg)),
+             "ZVD (own move time)": (cfg_zvd, lambda: make_baseline("zvd", cfg_zvd))}
+    ratios = np.linspace(0.5, 1.5, 401)
+    fig, axs = plt.subplots(1, 2, figsize=(13, 4.4))
+    srows, sweep_rows = [], []
+    for name, (c, fac) in ctrls.items():
+        tr, m = run(c, fac())
+        a, dt = M.full_acceleration(tr)
+        Rk = np.degrees(M.predicted_residual(a, dt, ratios * wn, G))
+        pol = fac()
+        pol.reset(CraneEnv(c))
+        a_ref = np.asarray(pol.reference.a_ref, float) if getattr(pol, "reference", None) is not None else None
+        nm = M.notch_metrics(a, dt, wn)
+        us = M.actuator_usage(tr, c.motor.i_max)
+        srows.append({"controller": name, "T_move_s": float(tr.params["T_move"]),
+                      "residual_sim_deg": m["residual_deg"], "R_pred_at_wn_deg": nm["R_at_wn_deg"],
+                      "notch_centre": nm["centre"], "band_0.5deg": nm["band_width"],
+                      "zero_order": nm["zero_order"], "E_ratio_zv": m["E_ratio_zv"],
+                      "i_peak_A": us["i_peak_A"], "i_sat_frac": us["i_sat_frac"],
+                      "base_scale": float(pol.reference.time_scale)
+                      if hasattr(pol.reference, "time_scale") else math.nan})
+        ln = axs[0].plot(ratios, Rk, lw=1.4, label=f"{name} (achieved)")[0]
+        if a_ref is not None:
+            Rr = np.degrees(M.predicted_residual(a_ref, c.sim.dt_phys, ratios * wn, G))
+            axs[0].plot(ratios, Rr, ":", color=ln.get_color(), lw=1.0, label=f"{name} (reference)")
+        sw = l_sweep(c, fac)
+        for s in sw:
+            w = math.sqrt(G / (L0 * s["ratio"]))
+            s.update({"controller": name,
+                      "R_pred_deg": float(np.degrees(M.predicted_residual(a, dt, np.array([w]),
+                                                                           G))[0])})
+        sweep_rows += sw
+        e = pd.DataFrame(sw)
+        axs[1].plot(e["ratio"], e["residual_deg"], "-o", ms=3, color=ln.get_color(), label=name)
+        axs[1].plot(e["ratio"], e["R_pred_deg"], ":", color=ln.get_color())
+    axs[0].set_yscale("log")
+    axs[0].axhline(0.5, color="k", lw=0.7, ls="--")
+    axs[0].set_xlabel(r"$\omega/\omega_n$")
+    axs[0].set_ylabel("predicted residual R [deg]")
+    axs[0].legend(fontsize=6)
+    axs[1].set_yscale("log")
+    axs[1].axhline(0.5, color="k", lw=0.7, ls="--")
+    axs[1].set_xlabel("L / L_nom (command fixed)")
+    axs[1].set_ylabel("residual [deg] (solid: simulated, dotted: R(omega(L)))")
+    axs[1].legend(fontsize=7)
+    for ax in axs:
+        ax.grid(alpha=0.3, which="both")
+    fig.tight_layout()
+    fig.savefig(out / "audit_shapers.png", dpi=150)
+    plt.close(fig)
+    sdf = pd.DataFrame(sweep_rows)
+    sdf.to_csv(out / "audit_shapers_Lsweep.csv", index=False)
+    piv = sdf.pivot_table(index="ratio", columns="controller", values="residual_deg")
+    text += ["## 2. Shaper sanity (achieved acceleration) and cable-length sweep", "",
+             md_table(pd.DataFrame(srows), "{:.4f}"), "",
+             "Simulated residual [deg] vs L / L_nom (command and T_move fixed):", "",
+             md_table(piv.reset_index(), "{:.3f}"), "",
+             "Figure `audit_shapers.png` (left: R(omega) achieved vs reference; right: simulated "
+             "sweep vs R(omega(L)) prediction).", ""]
+
+    # ---- 3. OC + TV-LQR variants
+    try:
+        from phase2 import env_cfg
+
+        from crane_rl.oc.model import build_model
+        from crane_rl.oc.solver import TvLqrPolicy, tvlqr_gains
+
+        oc_cfg = env_cfg(0.05)
+        model = build_model(oc_cfg, 0.05)
+        data = np.load("results/oc/front_solutions.npz")
+        X, V = data["b_1.2_X"], data["b_1.2_V"]
+        R = 1.0 / 2.0**2
+        qx = [1 / 0.02**2, 1 / 0.05**2]
+        qth = [1 / math.radians(0.5) ** 2, 1 / math.radians(1.0) ** 2]
+        variants = {"OC+LQR (published: tracks nominal theta(t))": qx + qth,
+                    "OC+LQR trolley-only tracking": qx + [1e-6, 1e-6],
+                    "OC+LQR weak swing weights (x0.01)": qx + [q * 0.01 for q in qth]}
+        lrows = []
+        for name, qd in variants.items():
+            Q = np.diag(qd)
+            K = tvlqr_gains(model, X, V, Q, R, 10 * Q)
+            for s in l_sweep(oc_cfg, lambda K=K: TvLqrPolicy(oc_cfg, X, V, K)):
+                lrows.append({"controller": name, **s})
+        for s in l_sweep(oc_cfg, lambda: ReplayPolicy(V / oc_cfg.motor.V_max)):
+            lrows.append({"controller": "OC open loop", **s})
+        ldf = pd.DataFrame(lrows)
+        ldf.to_csv(out / "audit_oclqr_Lsweep.csv", index=False)
+        lp = ldf.pivot_table(index="ratio", columns="controller", values="residual_deg")
+        worst = ldf.groupby("controller").agg(worst_residual_deg=("residual_deg", "max"),
+                                              successes=("success", "sum")).reset_index()
+        text += ["## 3. OC + TV-LQR reference audit", "",
+                 "The published OC+LQR (`scripts/phase2.py lqr`) regulates the full state error "
+                 "s - X_ref,k including theta - theta_ref(t) of the nominal-L solution, so off "
+                 "nominal it pushes the payload toward the wrong swing trajectory.", "",
+                 md_table(worst, "{:.3f}"), "", md_table(lp.reset_index(), "{:.3f}"), ""]
+    except Exception as exc:  # noqa: BLE001
+        text += ["## 3. OC + TV-LQR reference audit", "", f"Skipped: {exc!r}", ""]
+
+    # ---- 4. ZV + swing feedback (tuned once on the nominal plant, then frozen)
+    th0 = {"initial_state": [0.0, 0.0, math.radians(2.0), 0.0]}
+    trz, _ = run(cfg, make_baseline("zv", cfg))
+    n_sub = d.n_sub
+    th_ref = np.asarray(trz.theta)[::n_sub][: int(round(d.T_move / cfg.sim.dt_ctrl))]
+    thd_ref = np.asarray(trz.thetadot)[::n_sub][: len(th_ref)]
+
+    def zfb(kp: float, kd: float) -> ZvFeedback:
+        return ZvFeedback(cfg, kp, kd, th_ref, thd_ref)
+
+    grid = []
+    for kd in (-100.0, -50.0, 0.0, 50.0):
+        for kp in (0.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0):
+            _, mn = run(cfg, zfb(kp, kd))
+            _, m2 = run(cfg, zfb(kp, kd), th0)
+            grid.append({"kp": kp, "kd": kd, "nominal_success": bool(mn["success"]),
+                         "nominal_residual_deg": mn["residual_deg"],
+                         "nominal_E_ratio": mn["E_ratio_zv"],
+                         "swing2deg_residual_deg": m2["residual_deg"]})
+    gdf = pd.DataFrame(grid)
+    ok = gdf[gdf["nominal_success"]]
+    best = ok.sort_values(["swing2deg_residual_deg", "nominal_residual_deg"]).iloc[0]
+    kp, kd = float(best["kp"]), float(best["kd"])
+    fb = l_sweep(cfg, lambda: zfb(kp, kd))
+    zv_sw = sdf[sdf["controller"] == "ZV"]
+    fdf = pd.DataFrame({"ratio": [s["ratio"] for s in fb],
+                        "ZV": zv_sw["residual_deg"].to_numpy(),
+                        f"ZV+FB (kp {kp:g}, kd {kd:g})": [s["residual_deg"] for s in fb],
+                        "ZV+FB success": [s["success"] for s in fb]})
+    fdf.to_csv(out / "audit_zvfb_Lsweep.csv", index=False)
+    text += ["## 4. ZV + swing feedback baseline", "",
+             "V = V_ZV-tracker + k_p (theta - theta_ZV(t)) + k_d (thetadot - thetadot_ZV(t)) "
+             "[V, rad, rad/s], true state, ZV's nominal swing as reference. Tuned once: "
+             "among gains with nominal primary success, the lowest residual after a 2-deg initial "
+             "swing; then frozen for the L sweep.", "", md_table(gdf, "{:.4f}"), "",
+             f"Chosen: k_p = {kp:g} V/rad, k_d = {kd:g} V s/rad.", "", md_table(fdf, "{:.3f}"), ""]
+    (out / "audit_baselines.md").write_text("\n".join(text), encoding="utf-8")
+    print("\n".join(text))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

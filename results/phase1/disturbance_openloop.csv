@@ -1,0 +1,9 @@
+disturbance,controller,residual_deg,pos_err_m,success
+theta0_2deg,V4_sac_openloop_v6 s0,9.415115348548317,0.829110315172807,False
+theta0_2deg,V4_sac_openloop_v6 s0 replay,9.415115348548317,0.829110315172807,False
+thetadot_kick_t4s,V4_sac_openloop_v6 s0,9.751086827843167,0.8722438551768485,False
+thetadot_kick_t4s,V4_sac_openloop_v6 s0 replay,9.751086827843167,0.8722438551768485,False
+theta0_2deg,ZV,1.7683892699155832,-0.0033949899483061152,False
+theta0_2deg,ZVD,1.857068452624656,-0.004643463985023022,False
+thetadot_kick_t4s,ZV,1.8531361356452394,-0.004370081737253617,False
+thetadot_kick_t4s,ZVD,1.919922494905734,-0.00562767632770278,False

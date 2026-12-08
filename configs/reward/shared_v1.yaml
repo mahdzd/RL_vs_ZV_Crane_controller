@@ -1,0 +1,26 @@
+# Shared reward v1, used by ALL algorithms (PPO, SAC, TD3, DDPG). Identical to ppo_v1.yaml.
+# UNTUNED starting point. Changing it requires retraining every algorithm.
+form: terminal_hinge
+residual_metric: max          # max | rms | amp_lin
+residual_floor_deg: 0.01      # [deg] only used by residual_log
+sway_scale_deg: 5.0           # [deg] only used by sway
+weights:
+  # terminal
+  pos: 1.0
+  pos_log: 0.0
+  vel: 1.0
+  residual: 1.0
+  residual_log: 0.5
+  success: 1.0
+  closeness: 0.0
+  fail: 10.0
+  energy_linear: 0.0
+  # per step
+  step_energy: 0.0
+  action_rate: 0.0
+  sway: 0.0
+  saturation: 0.0
+  progress: 0.0
+clip: {pos: 200.0, vel: 20.0, residual: 20.0}  # bound on |unweighted term|; pos = D/tol_pos (D-019)
+energy_budget: {mode: relative_to_zv, factor: 1.2, lambda: 10.0}
+gamma: 0.998                  # must equal ppo.gamma when progress != 0 (asserted at train start)
